@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c1917'/%3E%3Ctext x='50%25' y='54%25' font-size='34' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E" />
   <title>Caja Barbacoa - Mesas y Ventas</title>
   <style>
     :root {
@@ -36,7 +38,6 @@
       padding-bottom: 100px;
     }
 
-    /* Header */
     header {
       background: var(--primary);
       color: #fff;
@@ -95,7 +96,6 @@
       display: none;
     }
 
-    /* Vista de Mesas */
     .tables-banner {
       background: var(--card);
       margin: 12px 14px 4px;
@@ -140,9 +140,7 @@
       box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
 
-    .table-card:active {
-      transform: scale(0.96);
-    }
+    .table-card:active { transform: scale(0.96); }
 
     .table-card.occupied {
       background: var(--accent-soft);
@@ -178,7 +176,6 @@
       color: #78350f;
     }
 
-    /* Vista Menú */
     .controls {
       background: var(--card);
       padding: 10px 14px;
@@ -305,7 +302,6 @@
       color: var(--success);
     }
 
-    /* Barra inferior fija en menú */
     .bottom-bar {
       position: fixed;
       bottom: 0;
@@ -348,7 +344,6 @@
       opacity: 0.6;
     }
 
-    /* Modales */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -359,9 +354,7 @@
       justify-content: center;
     }
 
-    .modal-overlay.open {
-      display: flex;
-    }
+    .modal-overlay.open { display: flex; }
 
     .modal-sheet {
       background: #fff;
@@ -384,9 +377,7 @@
       margin-bottom: 10px;
     }
 
-    .modal-header h2 {
-      font-size: 1.1rem;
-    }
+    .modal-header h2 { font-size: 1.1rem; }
 
     .btn-close {
       background: #f3f4f6;
@@ -399,7 +390,6 @@
       cursor: pointer;
     }
 
-    /* Items del carrito / historial */
     .cart-item {
       display: flex;
       justify-content: space-between;
@@ -427,7 +417,6 @@
     .qty-val { font-weight: 700; min-width: 20px; text-align: center; }
     .cart-item-total { font-weight: 700; min-width: 66px; text-align: right; font-size: 0.9rem; }
 
-    /* Secciones de cobro */
     .section-box {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -525,7 +514,6 @@
       font-size: 16px;
     }
 
-    /* Botones */
     .btn-wa {
       display: flex;
       align-items: center;
@@ -573,7 +561,6 @@
       cursor: pointer;
     }
 
-    /* Tarjetas resumen en Base Central */
     .stats-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -619,9 +606,7 @@
       border-color: #fcd34d;
     }
 
-    .stat-card.tip-card strong {
-      color: #92400e;
-    }
+    .stat-card.tip-card strong { color: #92400e; }
 
     .history-actions {
       display: grid;
@@ -697,7 +682,6 @@
       cursor: pointer;
     }
 
-    /* Gestión de menú */
     .form-group { margin-bottom: 10px; }
     .form-group label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; }
     .form-group input, .form-group select {
@@ -857,7 +841,7 @@
     </div>
   </div>
 
-  <!-- MODAL: VENTA REGISTRADA (CONFIRMACIÓN + WHATSAPP) -->
+  <!-- MODAL: VENTA REGISTRADA -->
   <div class="modal-overlay" id="modal-done">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -1016,39 +1000,63 @@
       { id: 35, name: "Cantarito grande Maestro Dobel", category: "Coctelería", price: 260 }
     ];
 
-    let products = JSON.parse(localStorage.getItem(KEY_PRODUCTS)) || defaultProducts;
-    let tablesCart = JSON.parse(localStorage.getItem(KEY_TABLES)) || {};
-    let salesHistory = JSON.parse(localStorage.getItem(KEY_SALES)) || [];
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed !== null ? parsed : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    let products = loadJSON(KEY_PRODUCTS, defaultProducts);
+    if (!Array.isArray(products)) products = JSON.parse(JSON.stringify(defaultProducts));
+
+    let tablesCart = loadJSON(KEY_TABLES, {});
+    if (!tablesCart || typeof tablesCart !== "object" || Array.isArray(tablesCart)) tablesCart = {};
+
+    let salesHistory = loadJSON(KEY_SALES, []);
+    if (!Array.isArray(salesHistory)) salesHistory = [];
 
     let activeTable = null;
     let currentCategory = "Todos";
     let paymentMethod = "Efectivo";
-    let selectedTipPct = 0; // null cuando se escribe cantidad manual
+    let selectedTipPct = 0;
     let currentTipAmount = 0;
 
     function esc(str) {
-      return String(str)
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """)
-        .replace(/'/g, "'");
+      const map = {
+        "&": "&" + "amp;",
+        "<": "&" + "lt;",
+        ">": "&" + "gt;",
+        '"': "&" + "quot;",
+        "'": "&" + "#39;"
+      };
+      return String(str == null ? "" : str).replace(/[&<>"']/g, function(ch) {
+        return map[ch];
+      });
     }
 
     function fmt(n) {
       return `$${Number(n || 0).toFixed(2)}`;
     }
 
+    function round2(n) {
+      return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
     function saveProducts() {
-      localStorage.setItem(KEY_PRODUCTS, JSON.stringify(products));
+      try { localStorage.setItem(KEY_PRODUCTS, JSON.stringify(products)); } catch (e) {}
     }
 
     function saveTables() {
-      localStorage.setItem(KEY_TABLES, JSON.stringify(tablesCart));
+      try { localStorage.setItem(KEY_TABLES, JSON.stringify(tablesCart)); } catch (e) {}
     }
 
     function saveSales() {
-      localStorage.setItem(KEY_SALES, JSON.stringify(salesHistory));
+      try { localStorage.setItem(KEY_SALES, JSON.stringify(salesHistory)); } catch (e) {}
     }
 
     function getTableSummary(tableNum) {
@@ -1259,10 +1267,6 @@
       updateTotalsUI();
     }
 
-    function round2(n) {
-      return Math.round((n + Number.EPSILON) * 100) / 100;
-    }
-
     function setTipPercent(pct) {
       selectedTipPct = pct;
       const { subtotal } = getTableSummary(activeTable);
@@ -1430,12 +1434,14 @@
       let cashTips = 0, cardTips = 0;
 
       salesHistory.forEach(s => {
+        const sub = Number(s.subtotal) || 0;
+        const tip = Number(s.tip) || 0;
         if (s.method === "Tarjeta") {
-          cardSales += s.subtotal;
-          cardTips += s.tip;
+          cardSales += sub;
+          cardTips += tip;
         } else {
-          cashSales += s.subtotal;
-          cashTips += s.tip;
+          cashSales += sub;
+          cashTips += tip;
         }
       });
 
@@ -1523,7 +1529,15 @@
         ["Fecha", "Mesa", "Productos", "Venta Real (Sin Propina)", "Propina", "Total Cobrado", "Metodo de Pago"]
       ];
       salesHistory.forEach(s => {
-        rows.push([s.date, `Mesa ${s.table}`, s.detail, s.subtotal.toFixed(2), s.tip.toFixed(2), s.total.toFixed(2), s.method]);
+        rows.push([
+          s.date,
+          `Mesa ${s.table}`,
+          s.detail,
+          Number(s.subtotal || 0).toFixed(2),
+          Number(s.tip || 0).toFixed(2),
+          Number(s.total || 0).toFixed(2),
+          s.method
+        ]);
       });
       const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
